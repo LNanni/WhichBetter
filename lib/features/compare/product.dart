@@ -219,3 +219,15 @@ class ProductValidation {
 
   bool get isValid => product != null;
 }
+
+/// Número en formato que [parseDecimal] entiende: coma decimal, sin miles,
+/// hasta 2 decimales. null si [v] es null.
+String? formatDecimal(double? v) {
+  if (v == null || v.isNaN || v.isInfinite) return null;
+  var s = v.toStringAsFixed(2);
+  if (s.contains('.')) {
+    s = s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
+  if (s == '-0') s = '0';
+  return s.replaceAll('.', ',');
+}

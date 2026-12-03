@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.whichbetter.which_better"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android exige compilar contra API 37+.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
