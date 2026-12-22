@@ -8,6 +8,13 @@ class InvalidAIResponseException extends AIResponseException {
   const InvalidAIResponseException(super.message);
 }
 
+/// Quita los fences ```json que algunos modelos agregan alrededor del JSON.
+String stripJsonFences(String text) {
+  final t = text.trim();
+  final m = RegExp(r'^```[a-zA-Z]*\s*([\s\S]*?)\s*```$').firstMatch(t);
+  return (m?.group(1) ?? t).trim();
+}
+
 enum Winner {
   a('A'),
   b('B'),
@@ -123,11 +130,7 @@ class ComparisonResult {
     );
   }
 
-  static String _stripFences(String text) {
-    final t = text.trim();
-    final m = RegExp(r'^```[a-zA-Z]*\s*([\s\S]*?)\s*```$').firstMatch(t);
-    return (m?.group(1) ?? t).trim();
-  }
+  static String _stripFences(String text) => stripJsonFences(text);
 
   static ProductResult _product(Object? raw) {
     final m = _map(raw, 'products[]');

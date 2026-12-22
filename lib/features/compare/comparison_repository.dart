@@ -35,6 +35,31 @@ class SavedComparison {
   Winner get winner => result.winner;
 }
 
+/// Datos mínimos de una comparación para la lista del historial.
+class HistoryItem {
+  const HistoryItem({
+    required this.id,
+    required this.createdAt,
+    required this.nameA,
+    required this.nameB,
+    required this.winner,
+    required this.profile,
+    required this.providerType,
+    required this.model,
+  });
+
+  final int id;
+  final DateTime createdAt;
+  final String nameA;
+  final String nameB;
+
+  /// null si el valor guardado no se reconoce.
+  final Winner? winner;
+  final NutritionProfile? profile;
+  final AIProviderType? providerType;
+  final String model;
+}
+
 class ComparisonRepository {
   ComparisonRepository(this._db);
 
@@ -78,11 +103,47 @@ class ComparisonRepository {
     return rows.map(_toSaved).toList();
   }
 
+  /// Historial para la lista, más reciente primero. Se actualiza solo ante
+  /// altas y bajas. Tolera filas con JSON dañado (no rompe la lista).
+  Stream<List<HistoryItem>> watchHistory() {
+    final query = _db.select(_db.comparisons)
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.createdAt),
+        (t) => OrderingTerm.desc(t.id),
+      ]);
+    return query.watch().map((rows) => rows.map(_toItem).toList());
+  }
+
+  Future<void> delete(int id) =>
+      (_db.delete(_db.comparisons)..where((t) => t.id.equals(id))).go();
+
+  Future<void> deleteAll() => _db.delete(_db.comparisons).go();
+
   Future<SavedComparison?> getById(int id) async {
     final row = await (_db.select(
       _db.comparisons,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
     return row == null ? null : _toSaved(row);
+  }
+
+  HistoryItem _toItem(Comparison r) => HistoryItem(
+    id: r.id,
+    createdAt: r.createdAt,
+    nameA: _productName(r.productA) ?? 'Producto A',
+    nameB: _productName(r.productB) ?? 'Producto B',
+    winner: Winner.values.where((w) => w.code == r.winner).firstOrNull,
+    profile: NutritionProfile.fromName(r.profile),
+    providerType: AIProviderType.fromName(r.providerType),
+    model: r.model,
+  );
+
+  static String? _productName(String json) {
+    try {
+      final name = (jsonDecode(json) as Map)['name'];
+      return name is String && name.trim().isNotEmpty ? name : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   SavedComparison _toSaved(Comparison r) => SavedComparison(
@@ -113,3 +174,18 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 final comparisonRepositoryProvider = Provider<ComparisonRepository>(
   (ref) => ComparisonRepository(ref.watch(appDatabaseProvider)),
 );
+
+/// Lista reactiva: se actualiza sola al guardar o borrar.
+final historyProvider = StreamProvider.autoDispose<List<HistoryItem>>(
+  (ref) => ref.watch(comparisonRepositoryProvider).watchHistory(),
+);
+
+/// Detalle: lanza si la fila no existe o su JSON no se puede leer.
+final savedComparisonProvider = FutureProvider.autoDispose
+    .family<SavedComparison, int>((ref, id) async {
+      final saved = await ref.watch(comparisonRepositoryProvider).getById(id);
+      if (saved == null) {
+        throw const FormatException('La comparación no existe');
+      }
+      return saved;
+    });

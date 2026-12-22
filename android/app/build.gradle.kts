@@ -1,7 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Firma de release: se lee de android/key.properties (ver key.properties.example
+// y docs/publicacion.md). Ese archivo y la keystore NO se versionan.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val hasReleaseKey = keystorePropertiesFile.exists()
+if (hasReleaseKey) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
 android {
@@ -9,6 +20,14 @@ android {
     // permission_handler_android exige compilar contra API 37+.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
+
+    lint {
+        // lintVitalAnalyzeRelease crashea internamente (NoSuchMethodError en
+        // JavaDocParser, bug de la herramienta de lint con AGP 9.3.1) y rompe el
+        // build release. Se desactiva solo el chequeo vital automatico en release;
+        // `./gradlew lint` manual sigue disponible.
+        checkReleaseBuilds = false
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -30,11 +49,28 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Con android/key.properties usa la firma propia (necesaria para subir a
+            // Google Play). Sin ese archivo cae a la firma debug SOLO para que
+            // `flutter run --release` y las pruebas locales funcionen: un .aab asi
+            // NO sirve para Play.
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

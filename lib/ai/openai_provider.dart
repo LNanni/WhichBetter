@@ -34,24 +34,42 @@ class OpenAIProvider extends AIProvider {
   }
 
   @override
-  Future<String> complete({required String system, required String user}) =>
-      postForText(
-        '$baseUrl/chat/completions',
-        _headers,
+  Future<String> complete({
+    required String system,
+    required String user,
+    ImageInput? image,
+  }) => postForText(
+    '$baseUrl/chat/completions',
+    _headers,
+    {
+      'model': model,
+      'messages': [
+        {'role': 'system', 'content': system},
         {
-          'model': model,
-          'messages': [
-            {'role': 'system', 'content': system},
-            {'role': 'user', 'content': user},
-          ],
-          if (sendsJsonMode) 'response_format': {'type': 'json_object'},
+          'role': 'user',
+          'content': image == null
+              ? user
+              : [
+                  {'type': 'text', 'text': user},
+                  {
+                    'type': 'image_url',
+                    'image_url': {
+                      'url':
+                          'data:${image.mimeType};base64,${image.base64Data}',
+                    },
+                  },
+                ],
         },
-        (data) {
-          final choices = (data as Map)['choices'] as List;
-          final message = (choices.first as Map)['message'] as Map;
-          return message['content'] as String?;
-        },
-      );
+      ],
+      if (sendsJsonMode) 'response_format': {'type': 'json_object'},
+    },
+    (data) {
+      final choices = (data as Map)['choices'] as List;
+      final message = (choices.first as Map)['message'] as Map;
+      return message['content'] as String?;
+    },
+    withImage: image != null,
+  );
 
   @override
   Future<KeyValidationResult> validateKey() {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ai/ai_provider.dart';
 import '../../ai/ai_provider_factory.dart';
+import 'cost_notice.dart';
 import 'settings_providers.dart';
 
 /// Formulario de configuración del proveedor (alta y reemplazo de key).
@@ -58,7 +59,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       _failure = null;
     });
     final provider = createAIProvider(config, dio: ref.read(aiDioProvider));
-    final result = await provider.validateKey();
+    KeyValidationResult result;
+    try {
+      result = await provider.validateKey();
+    } catch (_) {
+      result = const KeyValidationResult(KeyValidationStatus.unexpected);
+    }
     if (!mounted) return;
     if (result.isValid) {
       await _save(config);
@@ -72,7 +78,22 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   }
 
   Future<void> _save(ProviderConfig config) async {
-    await ref.read(settingsProvider.notifier).saveConfig(config);
+    try {
+      await ref.read(settingsProvider.notifier).saveConfig(config);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _validating = false;
+        _pending = config;
+        _failure = const KeyValidationResult(KeyValidationStatus.unexpected);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No pudimos guardar la configuración. Probá de nuevo.'),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() => _validating = false);
     if (widget.editing) context.go('/settings');
@@ -163,6 +184,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                     ? 'Ingresá la API key'
                     : null,
               ),
+              const SizedBox(height: 16),
+              CostNotice(providerLabel: _type.label),
               const SizedBox(height: 24),
               if (_validating)
                 const Center(child: CircularProgressIndicator())

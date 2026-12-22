@@ -34,7 +34,7 @@ String openAiBody(String content) => jsonEncode({
 
 late AppDatabase db;
 
-Future<Widget> app(FakeAdapter adapter) async {
+Future<Widget> app(FakeAdapter adapter, {AppSettings? initial}) async {
   SharedPreferences.setMockInitialValues({});
   db = AppDatabase(NativeDatabase.memory());
   final repo = SettingsRepository(
@@ -44,7 +44,7 @@ Future<Widget> app(FakeAdapter adapter) async {
   return ProviderScope(
     overrides: [
       settingsRepositoryProvider.overrideWithValue(repo),
-      initialSettingsProvider.overrideWithValue(settings),
+      initialSettingsProvider.overrideWithValue(initial ?? settings),
       aiDioProvider.overrideWithValue(dioWith(adapter)),
       appDatabaseProvider.overrideWithValue(db),
     ],

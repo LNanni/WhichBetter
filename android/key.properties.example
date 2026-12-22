@@ -1,0 +1,7 @@
+# Copiar a android/key.properties (que NO se versiona) y completar.
+# Ver docs/publicacion.md.
+storePassword=<contrasena-de-la-keystore>
+keyPassword=<contrasena-de-la-clave>
+keyAlias=upload
+# Ruta absoluta o relativa a android/app/
+storeFile=/home/<usuario>/whichbetter-upload.jks

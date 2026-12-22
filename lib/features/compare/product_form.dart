@@ -5,102 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/open_food_facts_client.dart';
 import 'entry_methods.dart';
 import 'product.dart';
+import 'product_form_model.dart';
 
-/// Estado del formulario de un producto (textos, unidad y errores).
-class ProductFormModel extends ChangeNotifier {
-  final controllers = {
-    for (final f in ProductField.values) f: TextEditingController(),
-  };
-  ProductUnit unit = ProductUnit.kg;
-  Map<ProductField, String> errors = const {};
-
-  /// Código escaneado cuyos datos se autocompletaron desde Open Food Facts.
-  String? offCode;
-
-  /// Consultando Open Food Facts.
-  bool loading = false;
-
-  /// Campos que OFF no trajo y el usuario debe completar.
-  Set<ProductField> pending = const {};
-
-  ProductInput get input => ProductInput(
-    name: controllers[ProductField.name]!.text,
-    unit: unit,
-    price: controllers[ProductField.price]!.text,
-    energy: controllers[ProductField.energy]!.text,
-    protein: controllers[ProductField.protein]!.text,
-    carbs: controllers[ProductField.carbs]!.text,
-    sugars: controllers[ProductField.sugars]!.text,
-    fat: controllers[ProductField.fat]!.text,
-    saturatedFat: controllers[ProductField.saturatedFat]!.text,
-    sodium: controllers[ProductField.sodium]!.text,
-    fiber: controllers[ProductField.fiber]!.text,
-  );
-
-  /// Valida y marca los campos con error.
-  ProductValidation validate() {
-    final v = input.validate();
-    errors = v.errors;
-    notifyListeners();
-    return v;
-  }
-
-  void setUnit(ProductUnit u) {
-    unit = u;
-    notifyListeners();
-  }
-
-  void clearError(ProductField f) {
-    final hadError = errors.containsKey(f);
-    final wasPending = pending.contains(f);
-    if (hadError) errors = {...errors}..remove(f);
-    if (wasPending) pending = {...pending}..remove(f);
-    if (hadError || wasPending) notifyListeners();
-  }
-
-  void setLoading(bool v) {
-    loading = v;
-    notifyListeners();
-  }
-
-  /// Autocompleta nombre, unidad y nutrientes desde OFF. El precio no se toca.
-  /// Lo que OFF no trae queda vacío y marcado para completar.
-  void applyOff(OffProduct p) {
-    final values = <ProductField, String?>{
-      ProductField.name: p.name,
-      ProductField.energy: formatDecimal(p.energyKcal),
-      ProductField.protein: formatDecimal(p.proteinG),
-      ProductField.carbs: formatDecimal(p.carbsG),
-      ProductField.sugars: formatDecimal(p.sugarsG),
-      ProductField.fat: formatDecimal(p.fatG),
-      ProductField.saturatedFat: formatDecimal(p.saturatedFatG),
-      ProductField.sodium: formatDecimal(p.sodiumMg),
-      ProductField.fiber: formatDecimal(p.fiberG),
-    };
-    final missing = <ProductField>{};
-    values.forEach((f, v) {
-      controllers[f]!.text = v ?? '';
-      if (v == null &&
-          f != ProductField.saturatedFat &&
-          f != ProductField.fiber) {
-        missing.add(f);
-      }
-    });
-    unit = p.unit;
-    offCode = p.code;
-    pending = missing;
-    errors = const {};
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    for (final c in controllers.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-}
+export 'product_form_model.dart';
 
 class ProductFormCard extends ConsumerWidget {
   const ProductFormCard({
@@ -147,7 +54,9 @@ class ProductFormCard extends ConsumerWidget {
           border: const OutlineInputBorder(),
           errorText: model.errors[f],
           helperText: model.pending.contains(f)
-              ? 'No vino de Open Food Facts: completalo'
+              ? model.pendingHint
+              : model.uncertain.contains(f)
+              ? 'Revisá este valor'
               : null,
         ),
         onChanged: (_) => model.clearError(f),
@@ -163,9 +72,11 @@ class ProductFormCard extends ConsumerWidget {
 
   Future<void> _lookup(BuildContext context, WidgetRef ref, String code) async {
     model.setLoading(true);
-    final OffResult result;
+    OffResult result;
     try {
       result = await ref.read(offClientProvider).fetch(code);
+    } catch (_) {
+      result = const OffNetworkError();
     } finally {
       model.setLoading(false);
     }
@@ -262,7 +173,9 @@ class ProductFormCard extends ConsumerWidget {
         const SizedBox(height: 8),
         OutlinedButton.icon(
           key: Key('${id}_photo'),
-          onPressed: photo == null ? null : () => photo.run(context, model),
+          onPressed: photo == null || model.loading
+              ? null
+              : () => photo.run(context, model),
           icon: const Icon(Icons.photo_camera_outlined),
           label: Text(
             photo == null
@@ -277,6 +190,29 @@ class ProductFormCard extends ConsumerWidget {
           const LinearProgressIndicator(key: Key('off_loading')),
           const SizedBox(height: 8),
         ],
+        if (model.fromPhoto)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Datos leídos de la foto, revisalos antes de comparar. '
+                    'El precio lo ingresás vos.',
+                    key: Key('${id}_photo_banner'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                TextButton(
+                  key: Key('${id}_photo_retry'),
+                  onPressed: photo == null
+                      ? null
+                      : () => photo.run(context, model),
+                  child: const Text('Repetir foto'),
+                ),
+              ],
+            ),
+          ),
         if (model.offCode != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

@@ -82,7 +82,7 @@ void main() {
     expect(find.text('No encontramos este producto'), findsOneWidget);
     expect(find.textContaining('Fotografiar tabla'), findsWidgets);
     final photo = t.widget<TextButton>(find.byKey(const Key('notfound_photo')));
-    expect(photo.onPressed, isNull);
+    expect(photo.onPressed, isNotNull);
     await t.tap(find.byKey(const Key('notfound_manual')));
     await t.pumpAndSettle();
     expect(find.text('No encontramos este producto'), findsNothing);

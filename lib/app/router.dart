@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../features/compare/compare_screen.dart';
 import '../features/compare/result_screen.dart';
 import '../features/compare/scanner_screen.dart';
+import '../features/history/history_detail_screen.dart';
+import '../features/history/history_screen.dart';
 import 'paths.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/settings/settings_repository.dart';
@@ -44,6 +46,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: homePath, builder: (_, _) => const CompareScreen()),
       GoRoute(path: resultPath, builder: (_, _) => const ResultScreen()),
+      GoRoute(
+        path: historyPath,
+        builder: (_, _) => const HistoryScreen(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => HistoryDetailScreen(
+              id: int.tryParse(state.pathParameters['id'] ?? ''),
+            ),
+          ),
+        ],
+      ),
       GoRoute(path: scanPath, builder: (_, _) => const ScannerScreen()),
       GoRoute(path: setupPath, builder: (_, _) => const SetupScreen()),
       GoRoute(path: profilePath, builder: (_, _) => const ProfileScreen()),

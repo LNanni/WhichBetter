@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/paths.dart';
 import '../settings/settings_providers.dart';
 import 'comparison_controller.dart';
 import 'product_form.dart';
@@ -25,6 +26,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   }
 
   void _compare() {
+    if (ref.read(comparisonControllerProvider) is ComparisonLoading) return;
     final profile = ref.read(settingsProvider).profile;
     final va = _a.validate();
     final vb = _b.validate();
@@ -45,8 +47,20 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
+    final comparing =
+        ref.watch(comparisonControllerProvider) is ComparisonLoading;
     return Scaffold(
-      appBar: AppBar(title: const Text('WhichBetter')),
+      appBar: AppBar(
+        title: const Text('WhichBetter'),
+        actions: [
+          IconButton(
+            key: const Key('open_history'),
+            tooltip: 'Historial',
+            icon: const Icon(Icons.history),
+            onPressed: () => context.push(historyPath),
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -85,7 +99,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
             ProductFormCard(id: 'b', title: 'Producto B', model: _b),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _compare,
+              onPressed: comparing ? null : _compare,
               icon: const Icon(Icons.compare_arrows),
               label: const Text('Comparar'),
             ),

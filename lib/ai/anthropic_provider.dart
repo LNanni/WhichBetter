@@ -12,27 +12,46 @@ class AnthropicProvider extends AIProvider {
   AIProviderType get type => AIProviderType.anthropic;
 
   @override
-  Future<String> complete({required String system, required String user}) =>
-      postForText(
-        'https://api.anthropic.com/v1/messages',
-        {'x-api-key': _apiKey ?? '', 'anthropic-version': '2023-06-01'},
+  Future<String> complete({
+    required String system,
+    required String user,
+    ImageInput? image,
+  }) => postForText(
+    'https://api.anthropic.com/v1/messages',
+    {'x-api-key': _apiKey ?? '', 'anthropic-version': '2023-06-01'},
+    {
+      'model': model,
+      'max_tokens': 2048,
+      'system': system,
+      'messages': [
         {
-          'model': model,
-          'max_tokens': 2048,
-          'system': system,
-          'messages': [
-            {'role': 'user', 'content': user},
-          ],
+          'role': 'user',
+          'content': image == null
+              ? user
+              : [
+                  {
+                    'type': 'image',
+                    'source': {
+                      'type': 'base64',
+                      'media_type': image.mimeType,
+                      'data': image.base64Data,
+                    },
+                  },
+                  {'type': 'text', 'text': user},
+                ],
         },
-        (data) {
-          final blocks = (data as Map)['content'] as List;
-          return blocks
-              .whereType<Map>()
-              .where((b) => b['type'] == 'text')
-              .map((b) => b['text'] as String)
-              .join();
-        },
-      );
+      ],
+    },
+    (data) {
+      final blocks = (data as Map)['content'] as List;
+      return blocks
+          .whereType<Map>()
+          .where((b) => b['type'] == 'text')
+          .map((b) => b['text'] as String)
+          .join();
+    },
+    withImage: image != null,
+  );
 
   @override
   Future<KeyValidationResult> validateKey() => probe(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -112,6 +113,40 @@ class AIResponseException extends AIException {
   final int? statusCode;
 }
 
+/// El modelo configurado no acepta imágenes.
+class AIVisionUnsupportedException extends AIResponseException {
+  const AIVisionUnsupportedException([
+    super.message = 'El modelo configurado no acepta imágenes',
+  ]) : super(statusCode: 400);
+}
+
+/// Imagen a enviar al modelo. Solo vive en memoria durante la llamada.
+class ImageInput {
+  const ImageInput({required this.bytes, required this.mimeType});
+
+  final Uint8List bytes;
+  final String mimeType;
+
+  String get base64Data => base64Encode(bytes);
+
+  @override
+  String toString() => 'ImageInput($mimeType, ${bytes.length} bytes)';
+}
+
+/// ¿El cuerpo de un 400 indica que el modelo no admite imágenes?
+bool looksLikeVisionUnsupported(Object? data) {
+  String text;
+  try {
+    text = data is String ? data : jsonEncode(data);
+  } catch (_) {
+    return false;
+  }
+  final t = text.toLowerCase();
+  return t.contains('image') ||
+      t.contains('vision') ||
+      t.contains('multimodal');
+}
+
 Dio defaultAiDio() => Dio(
   BaseOptions(
     connectTimeout: aiRequestTimeout,
@@ -132,8 +167,14 @@ abstract class AIProvider {
   Future<KeyValidationResult> validateKey();
 
   /// Genera texto con el modelo y devuelve el texto de la respuesta.
-  /// Lanza [AIAuthException], [AINetworkException] o [AIResponseException].
-  Future<String> complete({required String system, required String user});
+  /// Con [image] la envía junto al texto (modelos con visión).
+  /// Lanza [AIAuthException], [AINetworkException], [AIResponseException] o,
+  /// si el modelo no acepta imágenes, [AIVisionUnsupportedException].
+  Future<String> complete({
+    required String system,
+    required String user,
+    ImageInput? image,
+  });
 
   /// POST JSON común: mapea errores a excepciones tipadas (sin key ni
   /// headers en los mensajes) y extrae el texto con [extract].
@@ -141,8 +182,9 @@ abstract class AIProvider {
     String url,
     Map<String, String> headers,
     Map<String, Object?> body,
-    String? Function(Object? data) extract,
-  ) async {
+    String? Function(Object? data) extract, {
+    bool withImage = false,
+  }) async {
     final Response<Object?> response;
     try {
       response = await dio.post<Object?>(
@@ -163,6 +205,9 @@ abstract class AIProvider {
     }
     final code = response.statusCode ?? 0;
     if (code == 401 || code == 403) throw const AIAuthException();
+    if (withImage && code == 400 && looksLikeVisionUnsupported(response.data)) {
+      throw const AIVisionUnsupportedException();
+    }
     if (code < 200 || code >= 300) {
       throw AIResponseException(
         'El proveedor respondió con un error (HTTP $code)',

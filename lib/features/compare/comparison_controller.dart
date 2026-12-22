@@ -30,12 +30,16 @@ class ComparisonOutcome {
     required this.result,
     required this.providerType,
     required this.model,
+    this.historySaved = true,
   });
 
   final ComparisonRequest request;
   final ComparisonResult result;
   final AIProviderType providerType;
   final String model;
+
+  /// false si no se pudo guardar en el historial (el resultado igual vale).
+  final bool historySaved;
 }
 
 sealed class ComparisonState {
@@ -79,6 +83,7 @@ class ComparisonController extends Notifier<ComparisonState> {
   ComparisonState build() => const ComparisonIdle();
 
   Future<void> run(ComparisonRequest request) async {
+    if (state is ComparisonLoading) return; // evita llamadas dobles a la IA
     _last = request;
     final token = ++_token;
     state = const ComparisonLoading();
@@ -89,6 +94,7 @@ class ComparisonController extends Notifier<ComparisonState> {
       }
       final result = await ComparisonService(provider)
           .compare(profile: request.profile, a: request.a, b: request.b);
+      var historySaved = true;
       try {
         await ref
             .read(comparisonRepositoryProvider)
@@ -103,6 +109,7 @@ class ComparisonController extends Notifier<ComparisonState> {
             );
       } catch (_) {
         // Fallo al guardar el historial: no invalida la comparación.
+        historySaved = false;
       }
       if (token != _token) return;
       state = ComparisonSuccess(
@@ -111,6 +118,7 @@ class ComparisonController extends Notifier<ComparisonState> {
           result: result,
           providerType: provider.type,
           model: provider.model,
+          historySaved: historySaved,
         ),
       );
     } catch (e) {

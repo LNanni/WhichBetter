@@ -15,6 +15,7 @@ class GeminiProvider extends AIProvider {
   Future<String> complete({
     required String system,
     required String user,
+    ImageInput? image,
   }) => postForText(
     'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
     {'x-goog-api-key': _apiKey ?? ''},
@@ -29,6 +30,13 @@ class GeminiProvider extends AIProvider {
           'role': 'user',
           'parts': [
             {'text': user},
+            if (image != null)
+              {
+                'inlineData': {
+                  'mimeType': image.mimeType,
+                  'data': image.base64Data,
+                },
+              },
           ],
         },
       ],
@@ -40,6 +48,7 @@ class GeminiProvider extends AIProvider {
       final parts = content['parts'] as List;
       return parts.map((p) => (p as Map)['text'] as String? ?? '').join();
     },
+    withImage: image != null,
   );
 
   /// La key va en el header, nunca en la URL.

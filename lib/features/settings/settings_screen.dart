@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'cost_notice.dart';
 import 'key_mask.dart';
 import 'settings_providers.dart';
 
@@ -36,6 +37,8 @@ class SettingsScreen extends ConsumerWidget {
               key == null || key.isEmpty ? 'Sin key' : maskApiKey(key),
             ),
           ),
+          const SizedBox(height: 8),
+          CostNotice(providerLabel: config?.type.label),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: () => context.push('/settings/edit'),
@@ -60,7 +63,7 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('Borrar key'),
         content: const Text(
           'Se eliminarán la key y la configuración del proveedor. '
-          'Vas a tener que configurarlos de nuevo.',
+          'Vas a tener que volver a configurar el proveedor.',
         ),
         actions: [
           TextButton(

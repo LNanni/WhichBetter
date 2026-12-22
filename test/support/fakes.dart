@@ -112,6 +112,7 @@ class ScriptedProvider extends AIProvider {
 
   final List<Object> script; // String o excepción
   final prompts = <({String system, String user})>[];
+  final images = <ImageInput?>[];
   int get calls => prompts.length;
 
   @override
@@ -128,8 +129,10 @@ class ScriptedProvider extends AIProvider {
   Future<String> complete({
     required String system,
     required String user,
+    ImageInput? image,
   }) async {
     prompts.add((system: system, user: user));
+    images.add(image);
     final next = script[(calls - 1).clamp(0, script.length - 1)];
     if (next is String) return next;
     throw next;
